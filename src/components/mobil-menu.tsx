@@ -2,15 +2,24 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { KenarCubugu } from "@/components/kenar-cubugu";
 
 export function MobilMenu({
   gruplar,
+  arsiv,
 }: {
-  gruplar: { id: string; ad: string }[];
+  gruplar: { id: string; ad: string; yonetici: boolean }[];
+  arsiv: { id: string; ad: string }[];
 }) {
   const [acik, setAcik] = useState(false);
+  const yol = usePathname();
+  const [sonYol, setSonYol] = useState(yol);
+  if (yol !== sonYol) {
+    setSonYol(yol);
+    setAcik(false);
+  }
 
   useEffect(() => {
     if (!acik) return;
@@ -65,7 +74,11 @@ export function MobilMenu({
                 </button>
               </div>
               <div className="overflow-y-auto">
-                <KenarCubugu gruplar={gruplar} onSec={() => setAcik(false)} />
+                <KenarCubugu
+                  gruplar={gruplar}
+                  arsiv={arsiv}
+                  onSec={() => setAcik(false)}
+                />
               </div>
             </div>
           </div>,

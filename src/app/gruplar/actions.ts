@@ -148,3 +148,44 @@ export async function uyeyiCikar(
   refresh();
   return { basarili: true };
 }
+
+export async function grupArsivle(
+  grupId: string,
+  arsivle: boolean,
+): Promise<UyelikSonucu> {
+  if (!z.uuid().safeParse(grupId).success) return { hata: "Geçersiz grup." };
+
+  const supabase = await createClient();
+
+  if (arsivle) {
+    const { error } = await supabase
+      .from("arsivlenen_gruplar")
+      .insert({ group_id: grupId });
+    if (error && error.code !== "23505") {
+      return {
+        hata:
+          error.code === "42501"
+            ? "Bu grubun üyesi değilsin."
+            : "Grup arşive alınamadı. Lütfen tekrar dene.",
+      };
+    }
+  } else {
+    const { error } = await supabase
+      .from("arsivlenen_gruplar")
+      .delete()
+      .eq("group_id", grupId);
+    if (error) return { hata: "Grup arşivden çıkarılamadı. Lütfen tekrar dene." };
+  }
+
+  revalidatePath("/gruplar", "layout");
+  return { basarili: true };
+}
+
+export async function grupAcikBorcVarMi(grupId: string): Promise<boolean> {
+  if (!z.uuid().safeParse(grupId).success) return false;
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("grup_bakiyeleri", { p_grup_id: grupId });
+  return ((data ?? []) as { net_kurus: number }[]).some(
+    (b) => Number(b.net_kurus) !== 0,
+  );
+}

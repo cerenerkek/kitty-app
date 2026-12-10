@@ -5,7 +5,6 @@ import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { UyeListesi } from "@/components/uye-listesi";
 import { DavetPaylas } from "@/components/davet-paylas";
-import { GrupSilKarti } from "@/components/grup-sil-karti";
 import { HarcamaFormu } from "@/components/harcama-formu";
 import { HarcamaListesi, type Harcama } from "@/components/harcama-listesi";
 import { BakiyeKarti } from "@/components/bakiye-karti";
@@ -52,6 +51,7 @@ export default async function GrupDetaySayfasi({
     { data: odemeKayitlari },
     { data: gecmis },
     { data: eskiUyeler },
+    { data: arsivKaydi },
   ] = await Promise.all([
     supabase.from("groups").select("id, ad").eq("id", id).maybeSingle(),
 
@@ -93,6 +93,12 @@ export default async function GrupDetaySayfasi({
       .overrideTypes<GecmisKaydi[], { merge: false }>(),
 
     supabase.rpc("eski_uye_adlari", { p_grup_id: id }),
+
+    supabase
+      .from("arsivlenen_gruplar")
+      .select("group_id")
+      .eq("group_id", id)
+      .maybeSingle(),
   ]);
   if (!grup) notFound();
 
@@ -137,14 +143,23 @@ export default async function GrupDetaySayfasi({
       </Link>
 
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">{grup.ad}</h1>
-        <Link
-          href={`/gruplar/${grup.id}/ozet`}
-          className={buttonVariants({ variant: "outline", size: "sm" })}
-        >
-          <ChartPie aria-hidden />
-          Aylık özet
-        </Link>
+        <div className="flex min-w-0 items-center gap-2">
+          <h1 className="truncate text-2xl font-bold">{grup.ad}</h1>
+          {arsivKaydi && (
+            <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+              Arşivde
+            </span>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Link
+            href={`/gruplar/${grup.id}/ozet`}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            <ChartPie aria-hidden />
+            Aylık özet
+          </Link>
+        </div>
       </div>
 
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)]">
@@ -176,15 +191,6 @@ export default async function GrupDetaySayfasi({
           <div className="order-7 lg:order-none">
             <DavetPaylas grupId={grup.id} grupAdi={grup.ad} />
           </div>
-          {yoneticiyim && (
-            <div className="order-8 lg:order-none">
-              <GrupSilKarti
-                grupId={grup.id}
-                grupAdi={grup.ad}
-                acikBorcVar={bakiyeler.some((b) => b.net !== 0)}
-              />
-            </div>
-          )}
         </div>
 
         <div className="contents lg:flex lg:flex-col lg:gap-6">
