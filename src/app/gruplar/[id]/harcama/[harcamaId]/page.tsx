@@ -14,6 +14,7 @@ import { formatTL, kurusuMetneCevir } from "@/lib/para";
 import { kategoriBilgisi } from "@/lib/kategoriler";
 import { KategoriSimgesi } from "@/components/kategori-simgesi";
 import { bugunIstanbul, formatGun } from "@/lib/tarih";
+import { BOLME_ADLARI, bolmeTuruMu } from "@/lib/bolusme";
 
 export const metadata: Metadata = { title: "Harcama · Kitty" };
 
@@ -35,7 +36,9 @@ type HarcamaDetayi = {
   odeyen_id: string;
   olusturan_id: string | null;
   fis_yolu: string | null;
-  expense_splits: { user_id: string; pay_kurus: number }[];
+  bolme_turu: string;
+  duzenli_id: string | null;
+  expense_splits: { user_id: string; pay_kurus: number; oran: number | null }[];
 };
 
 export default async function HarcamaDetaySayfasi({
@@ -59,33 +62,33 @@ export default async function HarcamaDetaySayfasi({
     { data: gecmis },
     { data: eskiUyeler },
   ] = await Promise.all([
-      supabase
-        .from("expenses")
-        .select(
-          "id, aciklama, tutar_kurus, kategori, tarih, odeyen_id, olusturan_id, fis_yolu, expense_splits(user_id, pay_kurus)",
-        )
-        .eq("id", harcamaId)
-        .eq("group_id", id)
-        .maybeSingle()
-        .overrideTypes<HarcamaDetayi, { merge: false }>(),
+    supabase
+      .from("expenses")
+      .select(
+        "id, aciklama, tutar_kurus, kategori, tarih, odeyen_id, olusturan_id, fis_yolu, bolme_turu, duzenli_id, expense_splits(user_id, pay_kurus, oran)",
+      )
+      .eq("id", harcamaId)
+      .eq("group_id", id)
+      .maybeSingle()
+      .overrideTypes<HarcamaDetayi, { merge: false }>(),
 
-      supabase
-        .from("group_members")
-        .select("user_id, rol, profiles(ad_soyad)")
-        .eq("group_id", id)
-        .order("katilma_tarihi")
-        .overrideTypes<Uye[], { merge: false }>(),
+    supabase
+      .from("group_members")
+      .select("user_id, rol, profiles(ad_soyad)")
+      .eq("group_id", id)
+      .order("katilma_tarihi")
+      .overrideTypes<Uye[], { merge: false }>(),
 
-      supabase
-        .from("expense_history")
-        .select("id, expense_id, islem, yapan_id, eski, yeni, zaman")
-        .eq("group_id", id)
-        .eq("expense_id", harcamaId)
-        .order("zaman", { ascending: false })
-        .overrideTypes<GecmisKaydi[], { merge: false }>(),
+    supabase
+      .from("expense_history")
+      .select("id, expense_id, islem, yapan_id, eski, yeni, zaman")
+      .eq("group_id", id)
+      .eq("expense_id", harcamaId)
+      .order("zaman", { ascending: false })
+      .overrideTypes<GecmisKaydi[], { merge: false }>(),
 
-      supabase.rpc("eski_uye_adlari", { p_grup_id: id }),
-    ]);
+    supabase.rpc("eski_uye_adlari", { p_grup_id: id }),
+  ]);
   if (!harcama) notFound();
 
   const kisiler = (uyeler ?? []).map((u) => ({
@@ -94,7 +97,10 @@ export default async function HarcamaDetaySayfasi({
   }));
   const isimler = new Map(kisiler.map((k) => [k.id, k.ad]));
   const uyeIdleri = new Set(kisiler.map((k) => k.id));
-  for (const e of (eskiUyeler ?? []) as { kisi_id: string; ad_soyad: string }[]) {
+  for (const e of (eskiUyeler ?? []) as {
+    kisi_id: string;
+    ad_soyad: string;
+  }[]) {
     isimler.set(e.kisi_id, `${e.ad_soyad} (ayrıldı)`);
   }
   const ayrilanVar = [
@@ -117,6 +123,9 @@ export default async function HarcamaDetaySayfasi({
   }
 
   const kategori = kategoriBilgisi(harcama.kategori);
+  const bolmeTuru = bolmeTuruMu(harcama.bolme_turu)
+    ? harcama.bolme_turu
+    : "esit";
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-6 px-4 py-8 lg:max-w-5xl lg:px-8">
@@ -145,10 +154,22 @@ export default async function HarcamaDetaySayfasi({
                   {ad(harcama.odeyen_id)} ödedi · {kategori.ad} ·{" "}
                   {formatGun(harcama.tarih)}
                 </p>
+                <p className="text-xs text-muted-foreground">
+                  {BOLME_ADLARI[bolmeTuru]} bölündü
+                  {harcama.duzenli_id ? " · Düzenli ödemeden" : ""}
+                </p>
                 <ul className="flex flex-col gap-1">
                   {harcama.expense_splits.map((s) => (
                     <li key={s.user_id} className="flex justify-between">
-                      <span>{ad(s.user_id)}</span>
+                      <span>
+                        {ad(s.user_id)}
+                        {s.oran !== null && (
+                          <span className="text-muted-foreground">
+                            {" "}
+                            · {s.oran} pay
+                          </span>
+                        )}
+                      </span>
                       <span className="tabular-nums">
                         {formatTL(s.pay_kurus)}
                       </span>
@@ -203,7 +224,16 @@ export default async function HarcamaDetaySayfasi({
                   kategori: harcama.kategori,
                   tarih: harcama.tarih,
                   odeyen: harcama.odeyen_id,
+                  bolmeTuru,
                   bolunenler: harcama.expense_splits.map((s) => s.user_id),
+                  payDegerleri: Object.fromEntries(
+                    harcama.expense_splits.map((s) => [
+                      s.user_id,
+                      bolmeTuru === "oran"
+                        ? String(s.oran ?? 1)
+                        : kurusuMetneCevir(s.pay_kurus),
+                    ]),
+                  ),
                 }}
               />
               <div className="flex justify-end">

@@ -4,6 +4,7 @@ import { formatTL } from "@/lib/para";
 import { formatGun } from "@/lib/tarih";
 import { KategoriSimgesi } from "@/components/kategori-simgesi";
 import { HarcamaSilButonu } from "@/components/harcama-sil-butonu";
+import { Repeat } from "lucide-react";
 
 export type Harcama = {
   id: string;
@@ -14,6 +15,7 @@ export type Harcama = {
   odeyen_id: string;
   olusturan_id: string | null;
   fis_yolu: string | null;
+  duzenli_id?: string | null;
   expense_splits: { user_id: string; pay_kurus: number }[];
 };
 
@@ -53,7 +55,9 @@ export function HarcamaListesi({
                 (s) => s.user_id === benimId,
               )?.pay_kurus;
               const silebilirim = h.olusturan_id === benimId || yoneticiyim;
-              const fisLinki = h.fis_yolu ? fisLinkleri.get(h.fis_yolu) : undefined;
+              const fisLinki = h.fis_yolu
+                ? fisLinkleri.get(h.fis_yolu)
+                : undefined;
 
               return (
                 <li
@@ -67,6 +71,12 @@ export function HarcamaListesi({
                       href={`/gruplar/${grupId}/harcama/${h.id}`}
                       className="block truncate font-medium hover:underline"
                     >
+                      {h.duzenli_id && (
+                        <Repeat
+                          className="mr-1 inline size-3.5 text-marka"
+                          aria-label="Düzenli ödeme"
+                        />
+                      )}
                       {h.aciklama}
                     </Link>
                     <p className="text-xs text-muted-foreground">

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { kurusaCevir } from "@/lib/para";
 import { KATEGORI_KODLARI } from "@/lib/kategoriler";
+import { BOLME_TURLERI, paylariOku } from "@/lib/bolusme";
 import { FIS_EN_BUYUK_BOYUT, fisTuruGecerli, fisYolu } from "@/lib/gorsel";
 
 export type HarcamaDegerleri = {
@@ -14,7 +15,10 @@ export type HarcamaDegerleri = {
   kategori: string;
   tarih: string;
   odeyen: string;
+  bolmeTuru: string;
   bolunenler: string[];
+  payDegerleri: Record<string, string>;
+  duzenliId?: string;
 };
 
 export type HarcamaFormDurumu =
@@ -41,19 +45,33 @@ const harcamaSemasi = z.object({
   odeyenId: z.uuid("Kimin ödediğini seç"),
   kategori: z.enum(KATEGORI_KODLARI, { error: "Kategori seç" }),
   tarih: z.iso.date("Geçerli bir tarih seç"),
+  bolmeTuru: z.enum(BOLME_TURLERI, { error: "Bölüşme yöntemi seç" }),
   bolunenler: z.array(z.uuid()).min(1, "En az bir kişi seç"),
+  duzenliId: z.uuid().nullable(),
 });
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 function formuOku(formData: FormData) {
+  const bolmeTuru = String(formData.get("bolmeTuru") ?? "esit");
+  const bolunenler = formData.getAll("bolunenler").map(String);
+  const payDegerleri = Object.fromEntries(
+    bolunenler.map((kisi) => [
+      kisi,
+      String(formData.get(`${bolmeTuru}_${kisi}`) ?? ""),
+    ]),
+  );
+  const duzenliId = String(formData.get("duzenliId") ?? "") || undefined;
   const degerler: HarcamaDegerleri = {
     aciklama: String(formData.get("aciklama") ?? ""),
     tutar: String(formData.get("tutar") ?? ""),
     kategori: String(formData.get("kategori") ?? ""),
     tarih: String(formData.get("tarih") ?? ""),
     odeyen: String(formData.get("odeyen") ?? ""),
-    bolunenler: formData.getAll("bolunenler").map(String),
+    bolmeTuru,
+    bolunenler,
+    payDegerleri,
+    duzenliId,
   };
 
   const sonuc = harcamaSemasi.safeParse({
@@ -63,8 +81,19 @@ function formuOku(formData: FormData) {
     odeyenId: degerler.odeyen,
     kategori: degerler.kategori,
     tarih: degerler.tarih,
-    bolunenler: degerler.bolunenler,
+    bolmeTuru,
+    bolunenler,
+    duzenliId: duzenliId ?? null,
   });
+
+  const paylar = sonuc.success
+    ? paylariOku(
+        sonuc.data.bolmeTuru,
+        sonuc.data.bolunenler,
+        payDegerleri,
+        sonuc.data.tutarKurus,
+      )
+    : null;
 
   const dosya = formData.get("fis");
   const fis = dosya instanceof File && dosya.size > 0 ? dosya : null;
@@ -73,7 +102,7 @@ function formuOku(formData: FormData) {
       ? "Fiş JPEG, PNG ya da WebP olmalı ve 1 MB'ı geçmemeli."
       : null;
 
-  return { degerler, sonuc, fis, fisHatasi };
+  return { degerler, sonuc, paylar, fis, fisHatasi };
 }
 
 async function fisiYukle(
@@ -106,8 +135,9 @@ export async function harcamaEkle(
   _onceki: HarcamaFormDurumu,
   formData: FormData,
 ): Promise<HarcamaFormDurumu> {
-  const { degerler, sonuc, fis, fisHatasi } = formuOku(formData);
+  const { degerler, sonuc, paylar, fis, fisHatasi } = formuOku(formData);
   if (!sonuc.success) return { hata: sonuc.error.issues[0].message, degerler };
+  if (paylar && "hata" in paylar) return { hata: paylar.hata, degerler };
   if (fisHatasi) return { hata: fisHatasi, degerler };
 
   const h = sonuc.data;
@@ -119,18 +149,22 @@ export async function harcamaEkle(
     p_odeyen_id: h.odeyenId,
     p_kategori: h.kategori,
     p_tarih: h.tarih,
-    p_bolunenler: h.bolunenler,
+    p_bolme_turu: h.bolmeTuru,
+    p_paylar: paylar && "paylar" in paylar ? paylar.paylar : [],
+    p_duzenli_id: h.duzenliId,
   });
 
   if (error) {
     const mesaj =
       error.code === "28000"
         ? "Oturumun sona ermiş, tekrar giriş yap."
-        : error.code === "42501"
-          ? "Bu grubun üyesi değilsin."
-          : error.code === "22023"
-            ? error.message
-            : "Harcama eklenemedi. Lütfen tekrar dene.";
+        : error.code === "23505"
+          ? "Bu düzenli ödemenin bu ayki kaydı zaten girilmiş."
+          : error.code === "42501"
+            ? "Bu grubun üyesi değilsin."
+            : error.code === "22023"
+              ? error.message
+              : "Harcama eklenemedi. Lütfen tekrar dene.";
     return { hata: mesaj, degerler };
   }
 
@@ -139,6 +173,7 @@ export async function harcamaEkle(
       ? await fisiYukle(supabase, h.grupId, harcamaId, fis)
       : null;
 
+  if (h.duzenliId && !uyari) redirect(`/gruplar/${h.grupId}`);
   refresh();
   return uyari ? { basarili: true, uyari } : { basarili: true };
 }
@@ -148,10 +183,11 @@ export async function harcamaDuzenle(
   formData: FormData,
 ): Promise<HarcamaFormDurumu> {
   const harcamaId = String(formData.get("harcamaId") ?? "");
-  const { degerler, sonuc, fis, fisHatasi } = formuOku(formData);
+  const { degerler, sonuc, paylar, fis, fisHatasi } = formuOku(formData);
   if (!z.uuid().safeParse(harcamaId).success)
     return { hata: "Geçersiz harcama.", degerler };
   if (!sonuc.success) return { hata: sonuc.error.issues[0].message, degerler };
+  if (paylar && "hata" in paylar) return { hata: paylar.hata, degerler };
   if (fisHatasi) return { hata: fisHatasi, degerler };
 
   const h = sonuc.data;
@@ -163,7 +199,8 @@ export async function harcamaDuzenle(
     p_odeyen_id: h.odeyenId,
     p_kategori: h.kategori,
     p_tarih: h.tarih,
-    p_bolunenler: h.bolunenler,
+    p_bolme_turu: h.bolmeTuru,
+    p_paylar: paylar && "paylar" in paylar ? paylar.paylar : [],
   });
 
   if (error) {

@@ -1,12 +1,16 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useState } from "react";
 import {
   harcamaDuzenle,
   harcamaEkle,
   type HarcamaDegerleri,
 } from "@/app/harcamalar/actions";
-import { Camera } from "lucide-react";
+import Link from "next/link";
+import { Camera, Repeat } from "lucide-react";
+import { bolmeTuruMu } from "@/lib/bolusme";
+import { kurusaCevir } from "@/lib/para";
+import { BolusmeAlani } from "@/components/bolusme-alani";
 import { KATEGORILER } from "@/lib/kategoriler";
 import { FIS_EN_BUYUK_BOYUT, fisTuruGecerli } from "@/lib/gorsel";
 import { fisiKucult } from "@/lib/gorsel-tarayici";
@@ -26,6 +30,7 @@ export function HarcamaFormu({
   benimId,
   bugun,
   duzenlenen,
+  taslak,
   mevcutFisVar = false,
 }: {
   grupId: string;
@@ -33,6 +38,7 @@ export function HarcamaFormu({
   benimId: string;
   bugun: string;
   duzenlenen?: HarcamaDegerleri & { id: string };
+  taslak?: HarcamaDegerleri;
   mevcutFisVar?: boolean;
 }) {
   const [durum, formAction, bekliyor] = useActionState(
@@ -40,17 +46,15 @@ export function HarcamaFormu({
     undefined,
   );
 
-  const d = durum?.degerler ?? duzenlenen;
-  const seciliKisiler = d?.bolunenler ?? kisiler.map((k) => k.id);
+  const d = durum?.degerler ?? duzenlenen ?? taslak;
 
-  const formRef = useRef<HTMLFormElement>(null);
-
-  function kisileriSec(secilsinMi: boolean) {
-    formRef.current
-      ?.querySelectorAll<HTMLInputElement>('input[name="bolunenler"]')
-      .forEach((kutu) => {
-        kutu.checked = secilsinMi;
-      });
+  const [tutarMetni, setTutarMetni] = useState(d?.tutar ?? "");
+  const [surum, setSurum] = useState(0);
+  const [sonDurum, setSonDurum] = useState(durum);
+  if (durum !== sonDurum) {
+    setSonDurum(durum);
+    setSurum((s) => s + 1);
+    setTutarMetni(durum?.degerler?.tutar ?? (duzenlenen ? tutarMetni : ""));
   }
 
   const [kucultuluyor, setKucultuluyor] = useState(false);
@@ -72,11 +76,16 @@ export function HarcamaFormu({
       input.files = aktarim.files;
       setOnizleme(URL.createObjectURL(kucuk));
     } catch {
-      if (fisTuruGecerli(dosya.type) && dosya.size <= FIS_EN_BUYUK_BOYUT - 100 * 1024) {
+      if (
+        fisTuruGecerli(dosya.type) &&
+        dosya.size <= FIS_EN_BUYUK_BOYUT - 100 * 1024
+      ) {
         setOnizleme(URL.createObjectURL(dosya));
       } else {
         input.value = "";
-        setFisHata("Bu fotoğraf kullanılamadı. Başka bir fotoğraf (JPEG/PNG) seç.");
+        setFisHata(
+          "Bu fotoğraf kullanılamadı. Başka bir fotoğraf (JPEG/PNG) seç.",
+        );
       }
     } finally {
       setKucultuluyor(false);
@@ -86,13 +95,17 @@ export function HarcamaFormu({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">
-          {duzenlenen ? "Harcamayı düzenle" : "Harcama ekle"}
+        <CardTitle className="flex items-center gap-2 text-base">
+          {d?.duzenliId && <Repeat className="size-4 text-marka" aria-hidden />}
+          {duzenlenen
+            ? "Harcamayı düzenle"
+            : d?.duzenliId
+              ? "Bu ayın tutarını gir"
+              : "Harcama ekle"}
         </CardTitle>
       </CardHeader>
       <CardContent>
         <form
-          ref={formRef}
           action={formAction}
           onReset={() => {
             setOnizleme(null);
@@ -103,6 +116,9 @@ export function HarcamaFormu({
           <input type="hidden" name="grupId" value={grupId} />
           {duzenlenen && (
             <input type="hidden" name="harcamaId" value={duzenlenen.id} />
+          )}
+          {!duzenlenen && d?.duzenliId && (
+            <input type="hidden" name="duzenliId" value={d.duzenliId} />
           )}
 
           <div className="grid grid-cols-[1fr_8rem] gap-2">
@@ -125,7 +141,9 @@ export function HarcamaFormu({
                 name="tutar"
                 inputMode="decimal"
                 placeholder="0,00"
-                defaultValue={d?.tutar}
+                value={tutarMetni}
+                onChange={(e) => setTutarMetni(e.currentTarget.value)}
+                autoFocus={Boolean(taslak) && !durum}
                 autoComplete="off"
                 required
               />
@@ -178,42 +196,21 @@ export function HarcamaFormu({
             </select>
           </div>
 
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1.5 flex w-full items-center justify-between gap-2 text-sm font-medium">
-              <span>Kimler arasında eşit bölünsün?</span>
-              <span className="flex shrink-0 gap-1">
-                <button
-                  type="button"
-                  onClick={() => kisileriSec(true)}
-                  className="rounded-md border px-2 py-0.5 text-xs font-normal"
-                >
-                  Herkes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => kisileriSec(false)}
-                  className="rounded-md border px-2 py-0.5 text-xs font-normal"
-                >
-                  Temizle
-                </button>
-              </span>
-            </legend>
-            {kisiler.map((k) => (
-              <label key={k.id} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  name="bolunenler"
-                  value={k.id}
-                  defaultChecked={seciliKisiler.includes(k.id)}
-                  className="size-4 accent-primary"
-                />
-                {k.ad}
-                {k.id === benimId && (
-                  <span className="text-muted-foreground">(sen)</span>
-                )}
-              </label>
-            ))}
-          </fieldset>
+          <BolusmeAlani
+            key={surum}
+            kisiler={kisiler}
+            benimId={benimId}
+            tutarKurus={kurusaCevir(tutarMetni)}
+            baslangic={
+              d && bolmeTuruMu(d.bolmeTuru)
+                ? {
+                    tur: d.bolmeTuru,
+                    bolunenler: d.bolunenler,
+                    degerler: d.payDegerleri,
+                  }
+                : undefined
+            }
+          />
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="fis">
@@ -231,7 +228,9 @@ export function HarcamaFormu({
               className="text-sm file:mr-3 file:rounded-md file:border file:bg-transparent file:px-2.5 file:py-1 file:text-sm"
             />
             {kucultuluyor && (
-              <p className="text-xs text-muted-foreground">Fotoğraf küçültülüyor…</p>
+              <p className="text-xs text-muted-foreground">
+                Fotoğraf küçültülüyor…
+              </p>
             )}
             {onizleme && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -264,6 +263,14 @@ export function HarcamaFormu({
             </p>
           )}
 
+          {taslak && (
+            <Link
+              href={`/gruplar/${grupId}`}
+              className="-mb-2 text-center text-sm text-muted-foreground hover:text-foreground"
+            >
+              Vazgeç, normal harcama ekle
+            </Link>
+          )}
           <Button type="submit" size="lg" disabled={bekliyor || kucultuluyor}>
             {duzenlenen
               ? bekliyor
