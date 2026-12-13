@@ -1,16 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Plus } from "lucide-react";
 import { odemeKaydet } from "@/app/odemeler/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Secici } from "@/components/secici";
 
 type Kisi = { id: string; ad: string };
-
-const SECIM_STILI =
-  "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
 
 export function OdemeFormu({
   grupId,
@@ -26,15 +24,20 @@ export function OdemeFormu({
   const [durum, formAction, bekliyor] = useActionState(odemeKaydet, undefined);
   const d = durum?.degerler;
 
+  const [surum, setSurum] = useState(0);
+  const [sonDurum, setSonDurum] = useState(durum);
+  if (durum !== sonDurum) {
+    setSonDurum(durum);
+    setSurum((s) => s + 1);
+  }
+
   const ilkDiger = kisiler.find((k) => k.id !== benimId);
   if (!ilkDiger) return null;
 
-  const secenekler = kisiler.map((k) => (
-    <option key={k.id} value={k.id}>
-      {k.ad}
-      {k.id === benimId ? " (sen)" : ""}
-    </option>
-  ));
+  const secenekler = kisiler.map((k) => ({
+    deger: k.id,
+    etiket: k.id === benimId ? `${k.ad} (sen)` : k.ad,
+  }));
 
   return (
     <details className="rounded-lg border px-3 py-2">
@@ -50,25 +53,23 @@ export function OdemeFormu({
         <div className="grid grid-cols-2 gap-2">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="odeme-odeyen">Kim ödedi?</Label>
-            <select
+            <Secici
+              key={`odeyen-${surum}`}
               id="odeme-odeyen"
               name="odeyen"
-              defaultValue={d?.odeyen ?? benimId}
-              className={SECIM_STILI}
-            >
-              {secenekler}
-            </select>
+              secenekler={secenekler}
+              varsayilan={d?.odeyen ?? benimId}
+            />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="odeme-alan">Kime?</Label>
-            <select
+            <Secici
+              key={`alan-${surum}`}
               id="odeme-alan"
               name="alan"
-              defaultValue={d?.alan ?? ilkDiger.id}
-              className={SECIM_STILI}
-            >
-              {secenekler}
-            </select>
+              secenekler={secenekler}
+              varsayilan={d?.alan ?? ilkDiger.id}
+            />
           </div>
         </div>
 
