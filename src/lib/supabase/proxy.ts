@@ -38,7 +38,9 @@ export async function updateSession(request: NextRequest) {
     return yonlendir(request, response, "/giris");
   }
 
-  if (user && GIRIS_SAYFALARI.some((s) => yol.startsWith(s))) {
+  const girisliyeKapali =
+    yol === "/" || GIRIS_SAYFALARI.some((s) => yol.startsWith(s));
+  if (user && girisliyeKapali) {
     return yonlendir(request, response, "/gruplar");
   }
 

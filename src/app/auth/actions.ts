@@ -24,7 +24,6 @@ const girisSemasi = z.object({
   sifre: z.string().min(1, "Şifreni gir"),
 });
 
-
 function hataMesaji(kod?: string) {
   switch (kod) {
     case "user_already_exists":
@@ -66,7 +65,7 @@ export async function kayitOl(
   });
   if (error) return { hata: hataMesaji(error.code), degerler };
 
-    redirect(guvenliHedef(formData.get("sonraki")));
+  redirect(guvenliHedef(formData.get("sonraki")));
 }
 
 export async function girisYap(
@@ -91,7 +90,7 @@ export async function girisYap(
   });
   if (error) return { hata: hataMesaji(error.code), degerler };
 
-    redirect(guvenliHedef(formData.get("sonraki")));
+  redirect(guvenliHedef(formData.get("sonraki")));
 }
 
 export async function cikisYap() {
