@@ -1,17 +1,18 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import {
   harcamaDuzenle,
   harcamaEkle,
   type HarcamaDegerleri,
 } from "@/app/harcamalar/actions";
 import Link from "next/link";
-import { Camera, Repeat } from "lucide-react";
+import { Camera, ImagePlus, Repeat, X } from "lucide-react";
 import { bolmeTuruMu } from "@/lib/bolusme";
 import { kurusaCevir } from "@/lib/para";
 import { BolusmeAlani } from "@/components/bolusme-alani";
-import { KATEGORILER } from "@/lib/kategoriler";
+import { Secici } from "@/components/secici";
+import { kategoriSecenekleri } from "@/components/kategori-simgesi";
 import { FIS_EN_BUYUK_BOYUT, fisTuruGecerli } from "@/lib/gorsel";
 import { fisiKucult } from "@/lib/gorsel-tarayici";
 import { Button } from "@/components/ui/button";
@@ -20,9 +21,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 type Kisi = { id: string; ad: string };
-
-const SECIM_STILI =
-  "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
 
 export function HarcamaFormu({
   grupId,
@@ -60,13 +58,28 @@ export function HarcamaFormu({
   const [kucultuluyor, setKucultuluyor] = useState(false);
   const [onizleme, setOnizleme] = useState<string | null>(null);
   const [fisHata, setFisHata] = useState<string | null>(null);
+  const [dosyaAdi, setDosyaAdi] = useState<string | null>(null);
+  const [surukleniyor, setSurukleniyor] = useState(false);
+  const fisGirdisi = useRef<HTMLInputElement>(null);
 
-  async function fisSecildi(e: React.ChangeEvent<HTMLInputElement>) {
-    const input = e.currentTarget;
-    const dosya = input.files?.[0];
+  function fisiKaldir() {
+    if (fisGirdisi.current) fisGirdisi.current.value = "";
+    setOnizleme(null);
+    setDosyaAdi(null);
+    setFisHata(null);
+  }
+
+  async function fisSecildi(input: HTMLInputElement, dosya: File | undefined) {
     setFisHata(null);
     setOnizleme(null);
+    setDosyaAdi(null);
     if (!dosya) return;
+    setDosyaAdi(dosya.name);
+    if (!input.files?.length || input.files[0] !== dosya) {
+      const aktarim = new DataTransfer();
+      aktarim.items.add(dosya);
+      input.files = aktarim.files;
+    }
 
     setKucultuluyor(true);
     try {
@@ -83,6 +96,7 @@ export function HarcamaFormu({
         setOnizleme(URL.createObjectURL(dosya));
       } else {
         input.value = "";
+        setDosyaAdi(null);
         setFisHata(
           "Bu fotoğraf kullanılamadı. Başka bir fotoğraf (JPEG/PNG) seç.",
         );
@@ -110,6 +124,7 @@ export function HarcamaFormu({
           onReset={() => {
             setOnizleme(null);
             setFisHata(null);
+            setDosyaAdi(null);
           }}
           className="flex flex-col gap-4"
         >
@@ -153,18 +168,13 @@ export function HarcamaFormu({
           <div className="grid grid-cols-2 gap-2">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="kategori">Kategori</Label>
-              <select
+              <Secici
+                key={`kategori-${surum}`}
                 id="kategori"
                 name="kategori"
-                defaultValue={d?.kategori ?? "market"}
-                className={SECIM_STILI}
-              >
-                {KATEGORILER.map((k) => (
-                  <option key={k.kod} value={k.kod}>
-                    {k.ad}
-                  </option>
-                ))}
-              </select>
+                secenekler={kategoriSecenekleri()}
+                varsayilan={d?.kategori ?? "market"}
+              />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="tarih">Tarih</Label>
@@ -181,19 +191,16 @@ export function HarcamaFormu({
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="odeyen">Kim ödedi?</Label>
-            <select
+            <Secici
+              key={`odeyen-${surum}`}
               id="odeyen"
               name="odeyen"
-              defaultValue={d?.odeyen ?? benimId}
-              className={SECIM_STILI}
-            >
-              {kisiler.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.ad}
-                  {k.id === benimId ? " (sen)" : ""}
-                </option>
-              ))}
-            </select>
+              secenekler={kisiler.map((k) => ({
+                deger: k.id,
+                etiket: k.id === benimId ? `${k.ad} (sen)` : k.ad,
+              }))}
+              varsayilan={d?.odeyen ?? benimId}
+            />
           </div>
 
           <BolusmeAlani
@@ -213,33 +220,84 @@ export function HarcamaFormu({
           />
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="fis">
-              <Camera className="size-4 text-muted-foreground" aria-hidden />
-              {mevcutFisVar
-                ? "Fişi değiştir (isteğe bağlı)"
-                : "Fiş fotoğrafı (isteğe bağlı)"}
-            </Label>
-            <input
-              id="fis"
-              name="fis"
-              type="file"
-              accept="image/*"
-              onChange={fisSecildi}
-              className="text-sm file:mr-3 file:rounded-md file:border file:bg-transparent file:px-2.5 file:py-1 file:text-sm"
-            />
-            {kucultuluyor && (
-              <p className="text-xs text-muted-foreground">
-                Fotoğraf küçültülüyor…
-              </p>
-            )}
-            {onizleme && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={onizleme}
-                alt="Seçilen fişin önizlemesi"
-                className="h-24 w-fit rounded-md border object-contain"
+            <span className="text-sm font-medium">
+              {mevcutFisVar ? "Fişi değiştir" : "Fiş fotoğrafı"}{" "}
+              <span className="font-normal text-muted-foreground">
+                (isteğe bağlı)
+              </span>
+            </span>
+            <label
+              htmlFor="fis"
+              data-secili={dosyaAdi ? "" : undefined}
+              data-surukleniyor={surukleniyor ? "" : undefined}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setSurukleniyor(true);
+              }}
+              onDragLeave={() => setSurukleniyor(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setSurukleniyor(false);
+                const dosya = e.dataTransfer.files[0];
+                if (fisGirdisi.current && dosya) {
+                  void fisSecildi(fisGirdisi.current, dosya);
+                }
+              }}
+              className="group/fis flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-input p-3 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/40 hover:border-ring/70 hover:bg-vurgu/60 data-secili:border-solid data-secili:border-vurgu-kenar data-secili:bg-vurgu data-surukleniyor:border-ring data-surukleniyor:bg-vurgu"
+            >
+              <input
+                ref={fisGirdisi}
+                id="fis"
+                name="fis"
+                type="file"
+                accept="image/*"
+                onChange={(e) =>
+                  fisSecildi(e.currentTarget, e.currentTarget.files?.[0])
+                }
+                className="sr-only"
               />
-            )}
+              {onizleme ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={onizleme}
+                  alt="Seçilen fişin önizlemesi"
+                  className="size-14 shrink-0 rounded-xl border object-cover"
+                />
+              ) : (
+                <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground transition-colors group-hover/fis:bg-primary group-hover/fis:text-primary-foreground group-data-secili/fis:bg-primary group-data-secili/fis:text-primary-foreground">
+                  {kucultuluyor ? (
+                    <Camera className="size-5 animate-pulse" aria-hidden />
+                  ) : (
+                    <ImagePlus className="size-5" aria-hidden />
+                  )}
+                </span>
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-foreground group-data-secili/fis:text-vurgu-yazi">
+                  {kucultuluyor
+                    ? "Fotoğraf küçültülüyor…"
+                    : (dosyaAdi ?? "Fotoğraf seç ya da buraya sürükle")}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {dosyaAdi
+                    ? "Değiştirmek için tıkla"
+                    : "JPEG, PNG ya da WebP · otomatik küçültülür"}
+                </span>
+              </span>
+              {dosyaAdi && !kucultuluyor && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    fisiKaldir();
+                  }}
+                  aria-label="Seçilen fişi kaldır"
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-background hover:text-destructive"
+                >
+                  <X className="size-4" aria-hidden />
+                </button>
+              )}
+            </label>
             {fisHata && (
               <p role="alert" className="text-xs text-destructive">
                 {fisHata}

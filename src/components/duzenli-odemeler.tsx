@@ -10,14 +10,15 @@ import {
   type DuzenliDegerleri,
 } from "@/app/harcamalar/duzenli-actions";
 import { BOLME_ADLARI, type BolmeTuru, bolmeTuruMu } from "@/lib/bolusme";
-import { KATEGORILER } from "@/lib/kategoriler";
 import { formatTL, kurusaCevir, kurusuMetneCevir } from "@/lib/para";
 import { formatGun } from "@/lib/tarih";
 import { BolusmeAlani } from "@/components/bolusme-alani";
+import { Secici } from "@/components/secici";
+import { kategoriSecenekleri } from "@/components/kategori-simgesi";
 import { KategoriSimgesi } from "@/components/kategori-simgesi";
 import { OnayPenceresi } from "@/components/onay-penceresi";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { KatlanirKart } from "@/components/katlanir-kart";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -38,9 +39,6 @@ export type DuzenliKural = {
   bekliyor: boolean;
   degistirebilir: boolean;
 };
-
-const SECIM_STILI =
-  "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
 
 const KUCUK_DUGME =
   "inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground disabled:opacity-50";
@@ -63,13 +61,20 @@ export function DuzenliOdemeler({
     id === benimId ? "Sen" : (isimler[id] ?? "Eski üye");
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-2">
-        <CardTitle className="flex items-center gap-2 text-base">
+    <KatlanirKart
+      baslik={
+        <>
           <Repeat className="size-4 text-marka" aria-hidden />
           Düzenli ödemeler
-        </CardTitle>
-        {acikForm === null && (
+          {kurallar.length > 0 && (
+            <span className="text-sm font-normal text-muted-foreground">
+              ({kurallar.length})
+            </span>
+          )}
+        </>
+      }
+      eylem={
+        acikForm === null && (
           <Button
             type="button"
             variant="outline"
@@ -79,50 +84,50 @@ export function DuzenliOdemeler({
             <Plus aria-hidden />
             Ekle
           </Button>
-        )}
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {acikForm === "yeni" && (
-          <DuzenliFormu
-            grupId={grupId}
-            kisiler={kisiler}
-            benimId={benimId}
-            onKapat={() => setAcikForm(null)}
-          />
-        )}
+        )
+      }
+      icerikClassName="flex flex-col gap-4"
+    >
+      {acikForm === "yeni" && (
+        <DuzenliFormu
+          grupId={grupId}
+          kisiler={kisiler}
+          benimId={benimId}
+          onKapat={() => setAcikForm(null)}
+        />
+      )}
 
-        {kurallar.length === 0 && acikForm === null ? (
-          <p className="text-sm text-muted-foreground">
-            Kira, aidat ya da abonelik gibi her ay tekrar eden ödemeleri bir kez
-            tanımla. Günü gelince harcama olarak kendiliğinden eklenir.
-          </p>
-        ) : (
-          <ul className="flex flex-col divide-y">
-            {kurallar.map((k) =>
-              acikForm === k.id ? (
-                <li key={k.id} className="py-3 first:pt-0">
-                  <DuzenliFormu
-                    grupId={grupId}
-                    kisiler={kisiler}
-                    benimId={benimId}
-                    kural={k}
-                    onKapat={() => setAcikForm(null)}
-                  />
-                </li>
-              ) : (
-                <KuralSatiri
-                  key={k.id}
+      {kurallar.length === 0 && acikForm === null ? (
+        <p className="text-sm text-muted-foreground">
+          Kira, aidat ya da abonelik gibi her ay tekrar eden ödemeleri bir kez
+          tanımla. Günü gelince harcama olarak kendiliğinden eklenir.
+        </p>
+      ) : (
+        <ul className="flex flex-col divide-y">
+          {kurallar.map((k) =>
+            acikForm === k.id ? (
+              <li key={k.id} className="py-3 first:pt-0">
+                <DuzenliFormu
                   grupId={grupId}
+                  kisiler={kisiler}
+                  benimId={benimId}
                   kural={k}
-                  ad={ad}
-                  onDuzenle={() => setAcikForm(k.id)}
+                  onKapat={() => setAcikForm(null)}
                 />
-              ),
-            )}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
+              </li>
+            ) : (
+              <KuralSatiri
+                key={k.id}
+                grupId={grupId}
+                kural={k}
+                ad={ad}
+                onDuzenle={() => setAcikForm(k.id)}
+              />
+            ),
+          )}
+        </ul>
+      )}
+    </KatlanirKart>
   );
 }
 
@@ -361,51 +366,41 @@ function DuzenliFormu({
       <div className="grid grid-cols-2 gap-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`d-kategori-${kural?.id ?? "yeni"}`}>Kategori</Label>
-          <select
+          <Secici
+            key={`kategori-${surum}`}
             id={`d-kategori-${kural?.id ?? "yeni"}`}
             name="kategori"
-            defaultValue={d?.kategori ?? "kira"}
-            className={SECIM_STILI}
-          >
-            {KATEGORILER.map((k) => (
-              <option key={k.kod} value={k.kod}>
-                {k.ad}
-              </option>
-            ))}
-          </select>
+            secenekler={kategoriSecenekleri()}
+            varsayilan={d?.kategori ?? "kira"}
+          />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`d-gun-${kural?.id ?? "yeni"}`}>Her ayın</Label>
-          <select
+          <Secici
+            key={`gun-${surum}`}
             id={`d-gun-${kural?.id ?? "yeni"}`}
             name="gun"
-            defaultValue={d?.gun ?? "1"}
-            className={SECIM_STILI}
-          >
-            {Array.from({ length: 28 }, (_, i) => i + 1).map((g) => (
-              <option key={g} value={g}>
-                {g}. günü
-              </option>
-            ))}
-          </select>
+            secenekler={Array.from({ length: 28 }, (_, i) => ({
+              deger: String(i + 1),
+              etiket: `${i + 1}. günü`,
+            }))}
+            varsayilan={d?.gun ?? "1"}
+          />
         </div>
       </div>
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={`d-odeyen-${kural?.id ?? "yeni"}`}>Kim ödüyor?</Label>
-        <select
+        <Secici
+          key={`odeyen-${surum}`}
           id={`d-odeyen-${kural?.id ?? "yeni"}`}
           name="odeyen"
-          defaultValue={d?.odeyen ?? benimId}
-          className={SECIM_STILI}
-        >
-          {kisiler.map((k) => (
-            <option key={k.id} value={k.id}>
-              {k.ad}
-              {k.id === benimId ? " (sen)" : ""}
-            </option>
-          ))}
-        </select>
+          secenekler={kisiler.map((k) => ({
+            deger: k.id,
+            etiket: k.id === benimId ? `${k.ad} (sen)` : k.ad,
+          }))}
+          varsayilan={d?.odeyen ?? benimId}
+        />
       </div>
 
       <BolusmeAlani

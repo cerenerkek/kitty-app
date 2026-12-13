@@ -8,11 +8,15 @@ import {
   UtensilsCrossed,
   type LucideIcon,
 } from "lucide-react";
-import { kategoriBilgisi, type KategoriKodu } from "@/lib/kategoriler";
+import {
+  KATEGORILER,
+  kategoriBilgisi,
+  type KategoriKodu,
+} from "@/lib/kategoriler";
 
 type Gorunum = {
   Simge: LucideIcon;
-  
+
   renk: string;
 
   dolgu: string;
@@ -81,4 +85,22 @@ export function KategoriSimgesi({
       <Simge className={ic} aria-hidden />
     </span>
   );
+}
+
+export function kategoriSecenekleri() {
+  return KATEGORILER.map((k) => {
+    const { Simge, renk } = kategoriGorunumu(k.kod);
+    return {
+      deger: k.kod,
+      etiket: k.ad,
+      simge: (
+        <span
+          aria-hidden
+          className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full ${renk}`}
+        >
+          <Simge className="size-3.5" />
+        </span>
+      ),
+    };
+  });
 }

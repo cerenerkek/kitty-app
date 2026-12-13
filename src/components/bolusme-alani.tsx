@@ -102,25 +102,50 @@ export function BolusmeAlani({
       <div
         role="radiogroup"
         aria-label="Bölüşme yöntemi"
-        className="grid rounded-lg border bg-muted/50 p-0.5 text-sm"
+        onKeyDown={(e) => {
+          const yon =
+            e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+          if (!yon) return;
+          e.preventDefault();
+          const i = turler.indexOf(etkinTur);
+          const yeniTur = turler[(i + yon + turler.length) % turler.length];
+          setTur(yeniTur);
+          e.currentTarget
+            .querySelector<HTMLElement>(`[data-tur="${yeniTur}"]`)
+            ?.focus();
+        }}
+        className="relative grid h-10 rounded-full bg-muted p-1 text-sm ring-1 ring-foreground/5 ring-inset"
         style={{ gridTemplateColumns: `repeat(${turler.length}, 1fr)` }}
       >
-        {turler.map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="radio"
-            aria-checked={etkinTur === t}
-            onClick={() => setTur(t)}
-            className={`rounded-md px-2 py-1 transition ${
-              etkinTur === t
-                ? "bg-background font-medium shadow-xs"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {BOLME_ADLARI[t]}
-          </button>
-        ))}
+        <span
+          aria-hidden
+          className="absolute inset-y-1 left-1 rounded-full bg-primary shadow-md shadow-primary/25 transition-transform duration-300 ease-out"
+          style={{
+            width: `calc((100% - 0.5rem) / ${turler.length})`,
+            transform: `translateX(${turler.indexOf(etkinTur) * 100}%)`,
+          }}
+        />
+        {turler.map((t) => {
+          const secili = etkinTur === t;
+          return (
+            <button
+              key={t}
+              data-tur={t}
+              type="button"
+              role="radio"
+              aria-checked={secili}
+              tabIndex={secili ? 0 : -1}
+              onClick={() => setTur(t)}
+              className={`relative z-10 rounded-full px-2 font-medium transition-colors duration-300 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
+                secili
+                  ? "text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {BOLME_ADLARI[t]}
+            </button>
+          );
+        })}
       </div>
 
       <p className="text-xs text-muted-foreground">
@@ -135,14 +160,14 @@ export function BolusmeAlani({
         <button
           type="button"
           onClick={() => setSecili(new Set(kisiler.map((k) => k.id)))}
-          className="rounded-md border px-2 py-0.5 text-xs"
+          className="rounded-full border px-2.5 py-0.5 text-xs transition hover:border-ring/60 hover:bg-vurgu hover:text-vurgu-yazi"
         >
           Herkes
         </button>
         <button
           type="button"
           onClick={() => setSecili(new Set())}
-          className="rounded-md border px-2 py-0.5 text-xs"
+          className="rounded-full border px-2.5 py-0.5 text-xs transition hover:border-ring/60 hover:bg-vurgu hover:text-vurgu-yazi"
         >
           Temizle
         </button>

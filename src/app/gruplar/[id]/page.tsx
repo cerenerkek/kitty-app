@@ -14,6 +14,7 @@ import {
   type GecmisKaydi,
 } from "@/components/degisiklik-gecmisi";
 import { ChartPie } from "lucide-react";
+import { DOLDURUCU_SARMAL } from "@/lib/doldurucu";
 import { buttonVariants } from "@/components/ui/button";
 import { bugunIstanbul } from "@/lib/tarih";
 import { bolmeTuruMu } from "@/lib/bolusme";
@@ -254,7 +255,7 @@ export default async function GrupDetaySayfasi({
         </div>
       </div>
 
-      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)]">
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-stretch xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="contents lg:flex lg:flex-col lg:gap-6">
           <div className="order-1 lg:order-none">
             <BakiyeKarti
@@ -266,16 +267,7 @@ export default async function GrupDetaySayfasi({
               bugun={bugun}
             />
           </div>
-          <div className="order-4 lg:order-none">
-            <DuzenliOdemeler
-              grupId={grup.id}
-              kurallar={kurallar}
-              kisiler={kisiler}
-              isimler={Object.fromEntries(isimler)}
-              benimId={user.id}
-            />
-          </div>
-          <div className="order-6 lg:order-none">
+          <div className="order-7 lg:order-none">
             <UyeListesi
               grupId={grup.id}
               uyeler={kisiler.map((k) => ({
@@ -289,8 +281,16 @@ export default async function GrupDetaySayfasi({
               )}
             />
           </div>
-          <div className="order-7 lg:order-none">
+          <div className="order-8 lg:order-none">
             <DavetPaylas grupId={grup.id} grupAdi={grup.ad} />
+          </div>
+          <div className={`order-5 lg:order-none ${DOLDURUCU_SARMAL.lg}`}>
+            <OdemeGecmisi
+              odemeler={odemeKayitlari ?? []}
+              isimler={isimler}
+              benimId={user.id}
+              doldur="lg"
+            />
           </div>
         </div>
 
@@ -305,7 +305,7 @@ export default async function GrupDetaySayfasi({
               taslak={taslak}
             />
           </div>
-          <div className="order-3 lg:order-none">
+          <div className={`order-3 lg:order-none ${DOLDURUCU_SARMAL.lg}`}>
             <HarcamaListesi
               grupId={grup.id}
               harcamalar={harcamalar ?? []}
@@ -313,23 +313,27 @@ export default async function GrupDetaySayfasi({
               benimId={user.id}
               yoneticiyim={yoneticiyim}
               fisLinkleri={fisLinkleri}
+              doldur="lg"
             />
           </div>
         </div>
 
-        <div className="contents lg:col-span-2 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 xl:col-span-1 xl:flex xl:flex-col">
+        <div className="contents lg:col-span-2 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 xl:col-span-1 xl:flex xl:flex-col xl:items-stretch">
           <div className="order-4 lg:order-none">
-            <OdemeGecmisi
-              odemeler={odemeKayitlari ?? []}
-              isimler={isimler}
+            <DuzenliOdemeler
+              grupId={grup.id}
+              kurallar={kurallar}
+              kisiler={kisiler}
+              isimler={Object.fromEntries(isimler)}
               benimId={user.id}
             />
           </div>
-          <div className="order-5 lg:order-none">
+          <div className={`order-6 lg:order-none ${DOLDURUCU_SARMAL.xl}`}>
             <DegisiklikGecmisi
               kayitlar={gecmis ?? []}
               isimler={isimler}
               benimId={user.id}
+              doldur="xl"
             />
           </div>
         </div>

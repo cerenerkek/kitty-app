@@ -2,15 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { davetOlustur } from "@/app/gruplar/actions";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Check, Copy, Share2, UserPlus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { KatlanirKart } from "@/components/katlanir-kart";
 
 export function DavetPaylas({
   grupId,
@@ -51,56 +46,77 @@ export function DavetPaylas({
     if (navigator.share) {
       try {
         await navigator.share({ title: "Kitty", text: mesaj, url: link });
-      } catch {
-      }
+      } catch {}
     } else {
       kopyala();
     }
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Arkadaşlarını davet et</CardTitle>
-        <CardDescription>Link 7 gün geçerli.</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        {!link ? (
-          <Button onClick={olustur} disabled={bekliyor}>
+    <KatlanirKart
+      baslik={
+        <>
+          <UserPlus className="size-4 text-marka" aria-hidden />
+          Arkadaşlarını davet et
+        </>
+      }
+      icerikClassName="flex flex-col gap-2"
+    >
+      {!link ? (
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">Link 7 gün geçerli.</p>
+          <Button size="sm" onClick={olustur} disabled={bekliyor}>
             {bekliyor ? "Oluşturuluyor..." : "Davet linki oluştur"}
           </Button>
-        ) : (
-          <>
+        </div>
+      ) : (
+        <>
+          <div className="flex gap-2">
             <Input
               value={link}
               readOnly
               aria-label="Davet linki"
               onFocus={(e) => e.currentTarget.select()}
+              className="min-w-0 flex-1"
             />
-            <div className="grid grid-cols-2 gap-2">
-              <a
-                href={`https://wa.me/?text=${encodeURIComponent(`${mesaj}\n${link}`)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={buttonVariants()}
-              >
-                WhatsApp&apos;ta paylaş
-              </a>
-              <Button variant="outline" onClick={kopyala}>
-                {kopyalandi ? "Kopyalandı ✓" : "Kopyala"}
-              </Button>
-            </div>
-            <Button variant="ghost" size="sm" onClick={paylas}>
-              Diğer uygulamalarla paylaş
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={kopyala}
+              aria-label={kopyalandi ? "Kopyalandı" : "Linki kopyala"}
+              title={kopyalandi ? "Kopyalandı" : "Kopyala"}
+            >
+              {kopyalandi ? <Check aria-hidden /> : <Copy aria-hidden />}
             </Button>
-          </>
-        )}
-        {hata && (
-          <p role="alert" className="text-sm text-destructive">
-            {hata}
-          </p>
-        )}
-      </CardContent>
-    </Card>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(`${mesaj}\n${link}`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-7 items-center rounded-full bg-primary px-3 text-xs font-medium text-primary-foreground transition hover:bg-primary/90"
+            >
+              WhatsApp&apos;ta paylaş
+            </a>
+            <button
+              type="button"
+              onClick={paylas}
+              className="inline-flex h-7 items-center gap-1 rounded-full border px-3 text-xs transition hover:bg-accent"
+            >
+              <Share2 className="size-3" aria-hidden />
+              Diğer
+            </button>
+            <span className="ml-auto text-xs text-muted-foreground">
+              7 gün geçerli
+            </span>
+          </div>
+        </>
+      )}
+      {hata && (
+        <p role="alert" className="text-sm text-destructive">
+          {hata}
+        </p>
+      )}
+    </KatlanirKart>
   );
 }
